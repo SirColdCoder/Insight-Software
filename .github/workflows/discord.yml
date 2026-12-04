@@ -14,13 +14,26 @@ jobs:
           WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
           REPO: ${{ github.repository }}
           BRANCH: ${{ github.ref_name }}
-          COMMIT: ${{ github.event.head_commit.message }}
           AUTHOR: ${{ github.actor }}
+          COMMIT: ${{ github.event.head_commit.message }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          PAYLOAD=$(jq -n \
-            --arg content "🚀 ROVIX Repository Update\n\nRepository: $REPO\nBranch: $BRANCH\nAuthor: $AUTHOR\nCommit: $COMMIT\nLogs: $RUN_URL" \
-            '{content: $content}')
 
-          curl -sS -H "Content-Type: application/json" \
-            -d "$PAYLOAD" "$WEBHOOK"
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "ERROR: DISCORD_WEBHOOK secret is missing."
+            exit 1
+          fi
+
+          if [ -z "$COMMIT" ]; then
+            COMMIT="Manual workflow run"
+          fi
+
+          PAYLOAD=$(jq -n \
+            --arg repo "$REPO" \
+            --arg branch "$BRANCH" \
+            --arg author "$AUTHOR" \
+            --arg commit "$COMMIT" \
+            --arg url "$RUN_URL" \
+            '{content: ("🚀 ROVIX GitHub Update\n\nRepository: " + $repo + "\nBranch: " + $branch + "\nAuthor: " + $author + "\nCommit: " + $commit + "\nLogs: " + $url)}')
+
+          curl --fail-with-body -sS -H "Content-Type: application/json" --data "$PAYLOAD" "$WEBHOOK"
