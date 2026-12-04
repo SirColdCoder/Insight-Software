@@ -1,0 +1,26 @@
+
+name: ROVIX Discord Notifications
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Discord notification
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          COMMIT: ${{ github.event.head_commit.message }}
+          AUTHOR: ${{ github.actor }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          PAYLOAD=$(jq -n \
+            --arg content "🚀 ROVIX Repository Update\n\nRepository: $REPO\nBranch: $BRANCH\nAuthor: $AUTHOR\nCommit: $COMMIT\nLogs: $RUN_URL" \
+            '{content: $content}')
+
+          curl -sS -H "Content-Type: application/json" \
+            -d "$PAYLOAD" "$WEBHOOK"
