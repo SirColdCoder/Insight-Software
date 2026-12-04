@@ -9,9 +9,10 @@ jobs:
   notify:
     runs-on: ubuntu-latest
     steps:
-      - name: Send Discord notification
+      - name: Send ROVIX Notification
         env:
-          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          CHANNEL: ${{ secrets.DISCORD_CHANNEL_ID }}
           REPO: ${{ github.repository }}
           BRANCH: ${{ github.ref_name }}
           AUTHOR: ${{ github.actor }}
@@ -19,14 +20,12 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
         run: |
-          if [ -z "$WEBHOOK" ]; then
-            echo "ERROR: DISCORD_WEBHOOK secret is missing."
+          if [ -z "$TOKEN" ] || [ -z "$CHANNEL" ]; then
+            echo "Missing Discord secrets"
             exit 1
           fi
 
-          if [ -z "$COMMIT" ]; then
-            COMMIT="Manual workflow run"
-          fi
+          [ -n "$COMMIT" ] || COMMIT="Manual workflow run"
 
           PAYLOAD=$(jq -n \
             --arg repo "$REPO" \
@@ -34,6 +33,25 @@ jobs:
             --arg author "$AUTHOR" \
             --arg commit "$COMMIT" \
             --arg url "$RUN_URL" \
-            '{content: ("🚀 ROVIX GitHub Update\n\nRepository: " + $repo + "\nBranch: " + $branch + "\nAuthor: " + $author + "\nCommit: " + $commit + "\nLogs: " + $url)}')
+            '{
+              embeds: [{
+                title: "ROVIX | Repository Update",
+                description: "A new update has been pushed.",
+                color: 10181046,
+                fields: [
+                  {name: "Repository", value: $repo, inline: true},
+                  {name: "Branch", value: $branch, inline: true},
+                  {name: "Developer", value: $author, inline: true},
+                  {name: "Commit", value: $commit}
+                ],
+                url: $url,
+                footer: {text: "ROVIX Development System"}
+              }]
+            }')
 
-          curl --fail-with-body -sS -H "Content-Type: application/json" --data "$PAYLOAD" "$WEBHOOK"
+          curl --fail-with-body -sS \
+            -X POST \
+            "https://discord.com/api/v10/channels/$CHANNEL/messages" \
+            -H "Authorization: Bot $TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD"
